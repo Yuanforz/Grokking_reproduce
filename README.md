@@ -6,7 +6,7 @@ This repository contains a PyTorch replication of the "grokking" phenomenon from
 Following the paper's setup (`Adam`, `lr=1e-3`, `wd=2e-4`, Quadratic activation), we successfully reproduced the grokking phenomenon. The model first memorizes the training data before suddenly generalizing.
 
 ![Successful Grokking](pic/ordinary.png)
-*Fig 1. **Default Config (Adam, Quadratic, No Norm)**: Perfect grokking is achieved. The model first memorizes, then validation accuracy sharply rises to 100%.*
+*Fig 0. **Default Config (Adam, Quadratic, No Norm)**: Perfect grokking is achieved. The model first memorizes, then validation accuracy sharply rises to 100%.*
 
 ---
 > **Disclaimer**
@@ -24,9 +24,15 @@ python main.py
 
 ---
 
+## Claim
+I am very grateful to the author for making the code publicly available. After a thorough investigation, I discovered that the grokking phenomenon appears to be less sensitive to the choice of optimizer than initially thought. The key factor, in fact, seems to be the loss function. By simply switching from CrossEntropyLoss to MSELoss (as used in the author's code), I was able to reproduce the grokking phenomenon with various optimizers, including AdamW and SGD. This suggests that the smoother loss landscape of MSE may be the critical component for enabling generalization in this task.
+
+![MSELoss using AdamW](pic/mse.png)
+*Fig 1. **AdamW with MSELoss**: Grokking is achieved.*
+
 ## Key Findings & Experiments
 
-Our key finding is that the choice of optimizer is the most critical factor. The following experiments highlight the unique role of the standard Adam optimizer.
+~~Our key finding is that the choice of optimizer is the most critical factor. The following experiments highlight the unique role of the standard Adam optimizer.~~
 
 ### Experiment 1: The Role of Weight Decay in Adam
 With Adam, weight decay (`wd`) controls the speed of grokking. A smaller `wd` delays generalization significantly, confirming its role as the driving force out of the memorization phase.
@@ -65,14 +71,5 @@ We substituted the paper's `Quadratic (x²)` activation with `ReLU`.
 
 ## Conclusion and Hypothesis
 
-Based on these experiments, we draw the following conclusions:
-
-1.  **The Adam optimizer is uniquely effective for grokking in this task.** We found that only the standard **Adam** optimizer, with its specific coupled weight decay mechanism, could consistently achieve full (100%) generalization. Its success is remarkably robust, holding true even with significant changes to hyperparameters and when swapping the activation function to ReLU.
-
-2.  **Other optimizers like AdamW and SGD fail to grok.** Even after extensive searching over learning rates and weight decay values, neither `AdamW` nor `SGD` (with momentum and weight decay) could replicate the phenomenon. They either failed due to instability or converged to suboptimal solutions.
-
-3.  **LayerNorm provides a critical inductive bias for non-Adam optimizers.** The only scenario where `AdamW` or `SGD` achieved any meaningful generalization was when a `LayerNorm` layer was added. This led to partial grokking (30-80% validation accuracy). We **hypothesize** this is because `LayerNorm`, by projecting hidden features onto a hypersphere, introduces a structural bias that aligns with the cyclic group nature of the modular addition task, thus simplifying the problem for these optimizers.
-
-4.  **Activation functions affect the training dynamics.** An interesting minor observation is that with the Adam optimizer, using `ReLU` resulted in a much smoother validation loss curve after generalization compared to the non-truncated `Quadratic (x²)` activation, which showed more variance.
-
-In summary, the grokking phenomenon, as presented in the paper, appears to be an emergent property of a very specific set of conditions, with the unique learning dynamics of the **standard Adam optimizer** being the most indispensable component.
+Choosing MSELoss over CrossEntropyLoss is crucial for observing grokking, which in my opinion, is a result of the much smoother optimization landscape it provides.  
+By the way, if choose 2048 hidden-size, you will get a much slower grokking speed. I estimate the convergence time seems to be O(n^2) where n is the hidden-size.(Just a rough guess)
